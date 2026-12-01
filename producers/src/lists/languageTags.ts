@@ -82,6 +82,7 @@ export const languageTags: CodeListDefinition = {
   sourceLabel: 'IANA Language Subtag Registry',
   sources: [registrySource],
 
+  major: 2,
   revision: 1,
 
   project(snapshots: Snapshots, ctx): Projection {

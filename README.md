@@ -19,7 +19,7 @@ A package refers to an entry by a link import, so the reference is versionless a
 imports:
   - publisher: codes.kanonak.org
     packages:
-      - { package: language-tags, match: '*', version: 1.20260917.0, alias: lang, mode: link }
+      - { package: language-tags, match: '*', version: 2.20261118.1, alias: lang, mode: link }
 ```
 
 `lang.en` is then `codes.kanonak.org/language-tags/en`, and a code the list doesn't hold fails validation.
@@ -30,9 +30,10 @@ An entry is named by its code in lowercase, as the protocol names an instance, w
 
 ## Versions
 
-A list's version is `1.{the day its source was published}.{the producer's revision}`, as in `1.20260917.0`. The source's own version marker is kept in the package's `CodeList` record, with the source's URL and the digest of the bytes read.
+A list's version is `{its major}.{the day its source was published}.{the producer's revision}`, as in `1.20260917.0`. The source's own version marker is kept in the package's `CodeList` record, with the source's URL and the digest of the bytes read.
 
-- **A list only adds entries.** A retired code stays, deprecated and pointing at its replacement, so every link to it keeps resolving. The runner refuses a new version that drops any name the newest version has, or that isn't later than it. So the major stays 1.
+- **A list only adds entries.** A retired code stays, deprecated and pointing at its replacement, so every link to it keeps resolving. The runner refuses a new version that drops any name the newest version has, or that isn't later than it.
+- **A list's major moves only with a vocabulary's.** Every entry's type names its class at the version its import states, so a list that imports a vocabulary at a new major is a new major of the list: `language-tags` 2.x imports `language-tag` 2.x, and its first version keeps every entry of the last 1.x. The runner refuses a version that moves a vocabulary's major within the list's own.
 - **A correction is a new version.** A change to a producer that changes what it makes from a source revision already published raises the producer's `revision`, the last number.
 - **Every package in a version's closure hashes, each at the version that states it.** A consumer's hash reads a list's imports at the floors it states, so a floor that can't be hashed makes every consumer of the list unhashable. The floors are in the producers' contract, raised by `kanonak upgrade`, and CI hashes the closure of each list's newest version (`node dist/src/closures.js`).
 - **Each version has its release lock beside it**, `{list}/{version}.kanonak.lock`: the closure it resolved to when it was published, recorded once by `kanonak release-lock` and never changed.

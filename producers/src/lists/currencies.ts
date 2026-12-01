@@ -78,6 +78,7 @@ export const currencies: CodeListDefinition = {
   sourceLabel: 'ISO 4217 currency code lists',
   sources: [listOne, listThree],
 
+  major: 1,
   revision: 1,
 
   project(snapshots: Snapshots, ctx): Projection {

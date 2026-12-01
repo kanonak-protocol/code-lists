@@ -33,6 +33,7 @@ import {
   CodeListProducer,
   assertExtends,
   fetchSource,
+  importMajorsOf,
   resourceNamesOf,
   snapshotOf,
   type CodeListDefinition,
@@ -74,7 +75,7 @@ function newestPublished(def: CodeListDefinition, parser: KanonakParser): Publis
   const newest = newestPublishedFile(def);
   if (!newest) return undefined;
   const document = parser.parse(readFileSync(newest.file, 'utf8'));
-  return { version: newest.version, names: resourceNamesOf(document) };
+  return { version: newest.version, names: resourceNamesOf(document), importMajors: importMajorsOf(document) };
 }
 
 async function main(): Promise<number> {
@@ -139,7 +140,7 @@ async function runOne(
   }
 
   const previous = newestPublished(def, ctx.parser);
-  if (previous) assertExtends(previous, built.version, built.names);
+  if (previous) assertExtends(previous, built.version, built.names, importMajorsOf(built.document));
 
   // Determinism: the same snapshots must project to the same bytes.
   const again = await producer.project(built.snapshots);

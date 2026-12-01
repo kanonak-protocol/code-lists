@@ -9,8 +9,8 @@ name: Code Lists
 # The producers workspace (`producers/`) holds one plugin per list, each
 # implementing the SDK's package-producer contract over a shared reader for
 # the source's format. The runner fetches each source, takes the package
-# version from the day the source was published and the producer's revision
-# (`1.20260917.0`), and:
+# version from the list's major, the day the source was published and the
+# producer's revision (`1.20260917.0`), and:
 #
 #   - if `<list>/<version>.kan.yml` already exists and is byte-identical,
 #     the list is up to date — nothing happens;

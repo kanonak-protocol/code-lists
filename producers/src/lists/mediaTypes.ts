@@ -68,6 +68,7 @@ export const mediaTypes: CodeListDefinition = {
   sourceLabel: 'IANA Media Types registry',
   sources: [registrySource],
 
+  major: 1,
   revision: 1,
 
   project(snapshots: Snapshots, ctx): Projection {

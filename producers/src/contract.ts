@@ -33,9 +33,10 @@ export const PUBLISHER = 'codes.kanonak.org';
 export const VOCABULARY_PUBLISHER = 'kanonak.org';
 
 /**
- * The floor each list states for each vocabulary, as `kanonak upgrade` raises them. Each stays within the major the
- * lists were typed with: every entry's type names its class at the version its import states, so moving to a new
- * major of a vocabulary is a new major of the list. A floor is read when a list's consumer is hashed (`stated-version-rule`), so one whose own closure can't be hashed makes every consumer of the
+ * The floor each list states for each vocabulary, as `kanonak upgrade` raises them. Every entry's type names its class
+ * at the version its import states, so moving a floor to a new major of a vocabulary is a new major of each list that
+ * imports it, its `major`, which `assertExtends` refuses to leave behind: `language-tags` moved to `language-tag` 2.x in
+ * its 2.x (code-lists#5). A floor is read when a list's consumer is hashed (`stated-version-rule`), so one whose own closure can't be hashed makes every consumer of the
  * list unhashable: `provenance` 1.0.0 named a term `core-prose` 1.0.0 doesn't define (code-lists#2).
  */
 export const VOCABULARY_FLOORS = {
@@ -45,7 +46,7 @@ export const VOCABULARY_FLOORS = {
   'core-rdf': '1.2.0',
   'core-spdx': '2.2.0',
   currency: '1.2.0',
-  'language-tag': '1.2.0',
+  'language-tag': '2.2.0',
   'media-type': '1.2.0',
   provenance: '1.2.0',
 } as const satisfies Record<string, string>;
@@ -106,6 +107,11 @@ export interface CodeListDefinition {
   /** The resource name of the `CodeList` record (`iana-language-subtag-registry`). */
   sourceName: string;
   sourceLabel: string;
+  /**
+   * The list's major, the first number of every version it makes. Raise it when the list imports a vocabulary at a new
+   * major, since its entries' types then name that major's classes.
+   */
+  major: number;
   /** The sources, primary first: the package version derives from `sources[0]`. */
   sources: SourceSpec[];
   /**
@@ -119,15 +125,17 @@ export interface CodeListDefinition {
 }
 
 /**
- * A list's version: `1.{the primary source's publication day}.{the producer's
- * revision}`, `1.20260917.0`. A list only ever adds entries (`assertExtends`),
- * so it never breaks a link and its major stays 1; the day orders its
- * versions, and the revision makes room for a corrected projection.
+ * A list's version: `{its major}.{the primary source's publication day}.{the
+ * producer's revision}`, `1.20260917.0`. A list only ever adds entries
+ * (`assertExtends`), so it never breaks a link, and its major moves only with
+ * a vocabulary's; the day orders its versions, and the revision makes room for
+ * a corrected projection.
  */
-export function packageVersionOf(publishedOn: string, revision: number): string {
+export function packageVersionOf(major: number, publishedOn: string, revision: number): string {
+  if (!Number.isInteger(major) || major < 1) throw new Error(`a list's major must be a whole number from 1, not ${major}`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(publishedOn)) throw new Error(`a source's publication day must be YYYY-MM-DD, not ${JSON.stringify(publishedOn)}`);
   if (!Number.isInteger(revision) || revision < 0) throw new Error(`a producer's revision must be a whole number, not ${revision}`);
-  return `1.${publishedOn.replaceAll('-', '')}.${revision}`;
+  return `${major}.${publishedOn.replaceAll('-', '')}.${revision}`;
 }
 
 /** The resource names a list's package defines, its own package resource aside. */
@@ -136,24 +144,47 @@ export function resourceNamesOf(document: KanonakDocument): Set<string> {
   return new Set(Object.keys(document.body).filter((name) => name !== own));
 }
 
-/** The newest version of a list already published, and its resource names. */
+/** The major each package a list imports is stated at, keyed `{publisher}/{package}`. */
+export function importMajorsOf(document: KanonakDocument): Map<string, number> {
+  const majors = new Map<string, number>();
+  for (const import_ of document.metadata.allImports) {
+    if (!import_.publisher) throw new Error(`${import_.packageName}: an import with no publisher`);
+    majors.set(`${import_.publisher}/${import_.packageName}`, import_.version.major);
+  }
+  return majors;
+}
+
+/** The newest version of a list already published: its resource names, and the major each of its imports states. */
 export interface PublishedVersion {
   version: string;
   names: ReadonlySet<string>;
+  importMajors: ReadonlyMap<string, number>;
 }
 
 /**
  * Refuse a projection that does not extend the list's newest published
  * version: its version must be later, and it must keep every resource name.
  * A retired code stays in the list, deprecated, so a link to it never stops
- * resolving.
+ * resolving. Within the same major, every package both import must keep its
+ * major, since an entry's type names its class at that major.
  */
-export function assertExtends(previous: PublishedVersion, version: string, names: ReadonlySet<string>): void {
+export function assertExtends(previous: PublishedVersion, version: string, names: ReadonlySet<string>, importMajors: ReadonlyMap<string, number>): void {
   const next = parseVersionString(version);
   const prior = parseVersionString(previous.version);
   if (!next || !prior) throw new Error(`cannot compare versions ${version} and ${previous.version}`);
   if (compareVersions(next, prior) <= 0) {
     throw new Error(`version ${version} is not later than ${previous.version}, the newest published; a source's publication day only moves forward`);
+  }
+  if (next.major === prior.major) {
+    for (const [key, major] of importMajors) {
+      const before = previous.importMajors.get(key);
+      if (before !== undefined && before !== major) {
+        throw new Error(
+          `${version} imports ${key} at ${major}.x where ${previous.version} imports it at ${before}.x, in the same major. ` +
+            `An entry's type names its class at the version its import states, so a vocabulary's new major is a new major of the list: raise the list's \`major\``,
+        );
+      }
+    }
   }
   const dropped = [...previous.names].filter((name) => !names.has(name));
   if (dropped.length > 0) {
@@ -267,7 +298,7 @@ export class CodeListProducer implements IPackageProducer {
       if (!snapshots[spec.key]) throw new Error(`${def.name}: no snapshot for source ${spec.key}`);
     }
     const sourceVersion = primary.version(snapshots[primary.key]!.text);
-    const version = packageVersionOf(primary.publishedOn(snapshots[primary.key]!.text), def.revision);
+    const version = packageVersionOf(def.major, primary.publishedOn(snapshots[primary.key]!.text), def.revision);
 
     const book = this.builder.imports();
     importVocabulary(book, 'core-kanonak', 'kan'); // the home of `Package`, which the header names (builtin-import-rule)

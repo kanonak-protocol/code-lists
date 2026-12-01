@@ -78,6 +78,7 @@ export const spdxLicenses: CodeListDefinition = {
   sourceLabel: 'SPDX License List',
   sources: [licensesSource, exceptionsSource],
 
+  major: 1,
   revision: 1,
 
   project(snapshots: Snapshots, ctx): Projection {

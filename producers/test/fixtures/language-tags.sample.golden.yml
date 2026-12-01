@@ -1,7 +1,7 @@
 language-tags:
   type: Package
   publisher: codes.kanonak.org
-  version: 1.20260917.1
+  version: 2.20260917.1
   imports:
     - publisher: kanonak.org
       packages:
@@ -23,7 +23,7 @@ language-tags:
           alias: rdfs
         - package: language-tag
           match: ^
-          version: 1.2.0
+          version: 2.2.0
           alias: lt
         - package: provenance
           match: ^
